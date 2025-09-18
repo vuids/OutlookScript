@@ -41,12 +41,12 @@ export async function markOtherTab(page) {
         }
 
         // Add safe sender
-        try {
+        /*try {
             console.log("Adding safe sender...");
             await addSafeSender(page);
         } catch (safeError) {
             console.warn(`Safe sender error: ${safeError.message}`);
-        }
+        }*/
         
         console.log("✅ Post-login tasks completed");
         
@@ -57,61 +57,71 @@ export async function markOtherTab(page) {
 }
 
 /**
- * Add a safe sender to the junk email settings
- * @param {Object} page - Puppeteer page object
+ * Add a safe sender to the Junk Email list (best-effort, non-fatal).
+ * @param {import('puppeteer').Page} page
+ * @param {string} safeSender e.g. "@example.com" or "noreply@example.com"
  */
-async function addSafeSender(page) {
-    try {
-        console.log("Adding safe sender to junk email settings...");
-        
-        // Wait for the page to be ready
-        await page.waitForSelector('div[role="heading"]', { visible: true, timeout: 10000 });
-
-        // Look for the "Add safe sender" button
-        const addButtonXPath = "//button[contains(., 'Add safe sender')]";
-        const [addSafeSenderButton] = await page.$x(addButtonXPath);
-
-        if (addSafeSenderButton) {
-            await page.evaluate((button) => button.scrollIntoView(), addSafeSenderButton);
-            await addSafeSenderButton.click();
-            console.log("Clicked Add Safe Sender button.");
-
-            // Wait for the input field
-            const dynamicInputSelector = 'input[placeholder="Example: abc123@fourthcoffee.com for sender, fourthcoffee.com for domain."]';
-            await page.waitForSelector(dynamicInputSelector, { visible: true, timeout: 5000 });
-            
-            // Type the safe sender email
-            await page.type(dynamicInputSelector, 'customer_support@email.ticketmaster.com');
-
-            // Click OK
-            const okButtonXPath = "//button[contains(text(), 'OK')]";
-            const [okButton] = await page.$x(okButtonXPath);
-            if (okButton) {
-                await page.evaluate((button) => button.scrollIntoView(), okButton);
-                await okButton.click();
-                console.log("Clicked OK button.");
-            } else {
-                console.warn("OK button not found.");
-            }
-
-            // Click Save
-            const saveButtonXPath = "//button[contains(text(), 'Save')]";
-            const [saveButton] = await page.$x(saveButtonXPath);
-            if (saveButton) {
-                await page.evaluate((button) => button.scrollIntoView(), saveButton);
-                await saveButton.click();
-                console.log("Clicked Save button.");
-            } else {
-                console.warn("Save button not found.");
-            }
-
-            await delay(1000);
-            console.log("✅ Safe sender added successfully");
-        } else {
-            console.warn("Add Safe Sender button not found.");
+export async function addSafeSender(page, safeSender = '@example.com') {
+    console.log('Adding safe sender to junk email settings...');
+  
+    // tiny helper (local) – returns the first visible selector or null
+    async function waitForAnyVisible(selectors, timeout = 8000) {
+      const joined = selectors.join(',');
+      try {
+        await page.waitForSelector(joined, { visible: true, timeout });
+      } catch {
+        return null;
+      }
+      for (const sel of selectors) {
+        const h = await page.$(sel);
+        if (h) {
+          const box = await h.boundingBox();
+          if (box) return sel;
         }
-    } catch (error) {
-        console.error(`Error during the Safe Sender process: ${error.message}`);
-        throw error;
+      }
+      return null;
     }
-}
+  
+    try {
+      // 1) Make sure we’re on the Junk Email page
+      const target = 'https://outlook.live.com/mail/0/options/mail/junkEmail';
+      if (!page.url().includes('/options/mail/junkEmail')) {
+        await page.goto(target, { waitUntil: 'networkidle2', timeout: 30000 });
+      }
+  
+      // 2) Find and click “Add” button
+      const addButtonSelectors = [
+        'button[aria-label="Add"]',
+        'button[title="Add"]',
+        'button[data-automationid="Add"]'
+      ];
+      const addSel = await waitForAnyVisible(addButtonSelectors, 8000);
+      if (!addSel) {
+        console.warn('Add Safe Sender button not found. Skipping.');
+        return;
+      }
+      await page.click(addSel);
+  
+      // 3) Focus the input, type the sender, and confirm
+      const inputSelectors = [
+        'input[aria-label="Enter a sender or domain"]',
+        'input[placeholder*="sender" i]',
+        'input[role="textbox"]'
+      ];
+      const inputSel = await waitForAnyVisible(inputSelectors, 8000);
+      if (!inputSel) {
+        console.warn('Safe Sender input not found. Skipping.');
+        return;
+      }
+  
+      // Click to focus, then type and confirm
+      await page.click(inputSel, { clickCount: 1 });
+      await page.type(inputSel, safeSender, { delay: 20 });
+      await page.keyboard.press('Enter');
+  
+      console.log('✅ Safe sender added (best-effort).');
+    } catch (e) {
+      console.warn(`Add Safe Sender failed (non-fatal): ${e.message}`);
+    }
+  }
+  

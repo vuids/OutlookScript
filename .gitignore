@@ -131,4 +131,7 @@ id_ed25519
 # Add any specific files/folders for your project
 config/secrets.js
 private/
-sensitive/
+sensitive/node_modules/
+results/
+*.log
+.DS_Store
